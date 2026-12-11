@@ -1,0 +1,14 @@
+"""initial portable schema
+Revision ID: 001_initial_schema
+Revises:
+"""
+from alembic import op
+import sqlalchemy as sa
+revision="001_initial_schema"; down_revision=None; branch_labels=None; depends_on=None
+def upgrade():
+ op.create_table("users",sa.Column("id",sa.String(36),primary_key=True),sa.Column("username",sa.String(80),nullable=False,unique=True),sa.Column("password_hash",sa.String(128),nullable=False),sa.Column("role",sa.String(40),nullable=False),sa.Column("created_at",sa.DateTime(timezone=True),nullable=False),sa.Column("updated_at",sa.DateTime(timezone=True),nullable=False)); op.create_index("ix_users_username","users",["username"]); op.create_index("ix_users_role","users",["role"])
+ op.create_table("session_records",sa.Column("id",sa.String(36),primary_key=True),sa.Column("user_id",sa.String(36),sa.ForeignKey("users.id"),nullable=False),sa.Column("token_hash",sa.String(64),nullable=False,unique=True),sa.Column("expires_at",sa.DateTime(timezone=True),nullable=False),sa.Column("last_activity_at",sa.DateTime(timezone=True),nullable=False),sa.Column("revoked",sa.Boolean(),nullable=False),sa.Column("created_at",sa.DateTime(timezone=True),nullable=False),sa.Column("updated_at",sa.DateTime(timezone=True),nullable=False)); op.create_index("ix_session_records_user_id","session_records",["user_id"]); op.create_index("ix_session_records_token_hash","session_records",["token_hash"])
+ op.create_table("flow_runs",sa.Column("id",sa.String(36),primary_key=True),sa.Column("correlation_id",sa.String(100),nullable=False,unique=True),sa.Column("execution_mode",sa.String(40),nullable=False),sa.Column("state",sa.String(80),nullable=False),sa.Column("payload",sa.JSON(),nullable=False),sa.Column("created_at",sa.DateTime(timezone=True),nullable=False),sa.Column("updated_at",sa.DateTime(timezone=True),nullable=False)); op.create_index("ix_flow_runs_correlation_id","flow_runs",["correlation_id"]); op.create_index("ix_flow_runs_state","flow_runs",["state"])
+ op.create_table("audit_logs",sa.Column("id",sa.String(36),primary_key=True),sa.Column("correlation_id",sa.String(100),nullable=False),sa.Column("actor",sa.String(80),nullable=False),sa.Column("action",sa.String(100),nullable=False),sa.Column("severity",sa.String(20),nullable=False),sa.Column("entity_type",sa.String(80),nullable=False),sa.Column("entity_id",sa.String(100),nullable=False),sa.Column("details",sa.JSON(),nullable=False),sa.Column("occurred_at",sa.DateTime(timezone=True),nullable=False)); op.create_index("ix_audit_logs_correlation_id","audit_logs",["correlation_id"]); op.create_index("ix_audit_logs_action","audit_logs",["action"]); op.create_index("ix_audit_logs_occurred_at","audit_logs",["occurred_at"])
+def downgrade():
+ op.drop_table("audit_logs"); op.drop_table("flow_runs"); op.drop_table("session_records"); op.drop_table("users")

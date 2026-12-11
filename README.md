@@ -1,2 +1,42 @@
 # doosan-pwb-test3-delay
-두산 Test3 (생산 납기 지연 자동화) - IBM Product Workbench가 Process Studio Blueprint로 만드는 생산라인 재배치 Agent 앱
+
+두산 Test3 (생산 납기 지연 자동화) - MO-601 생산라인 재배치 지원 앱 (FastAPI + React). 외부 연동은 모두 모의(Mock)이며 실제 작업지시/통지는 전송하지 않습니다.
+
+## 로컬 실행
+
+### 1) start.sh (Python 3.11+, Node 22.12+)
+```
+./start.sh          # Windows: start.bat
+```
+- UI: http://127.0.0.1:5173 · API 상태: http://127.0.0.1:9000/health
+- 계정: 담당자 `planner` / `planner123!`, 책임자 `manager` / `manager123!`
+- 종료: `./stop.sh`
+
+### 2) Docker Compose
+```
+export JWT_SECRET_KEY=원하는-비밀키
+docker compose up --build      # UI: http://localhost
+```
+
+### 3) 수동 실행 (백엔드)
+```
+cd backend
+python -m venv .venv && ./.venv/bin/pip install ".[dev]"
+cp dev.env .env
+./.venv/bin/alembic upgrade head
+./.venv/bin/python -c "from app.seed import seed; seed()"
+./.venv/bin/uvicorn app.main:app --port 9000
+```
+
+## 테스트
+```
+cd backend && ./.venv/bin/python -m pytest tests/ --timeout=60
+cd frontend && npm install && npx vitest --run
+```
+
+## MO-601 데모 순서
+1. `planner`로 로그인합니다.
+2. 실행 모드 **분석**: 비교안 3개 중 추천 `PLAN-601-LA60-LB60`(L-A 60 + L-B 60, 납기 2026-12-18 16:00, 추가비용 120,000원)과 승인 카드가 표시되며 상태는 `승인 대기`, 계획은 변경되지 않습니다.
+3. 실행 모드 **승인**: `승인 대기`로 시작합니다. `manager`(생산계획 책임자)로 로그인해 승인하면 모의 시뮬레이션(SIM-601)과 모의 작업지시/품질 안내가 생성되고 상태가 `종료`가 됩니다. 담당자 계정의 승인은 403입니다.
+4. 실행 모드 **승인 후 가용시간 변경**: 승인 후 재검증이 실패하여 `반영 불가`가 됩니다(가능 수량 108, 부족 12, 다음 출고 2026-12-22 16:00).
+5. 이력 조회(`/api/v1/flows/{correlation_id}/history`)에서 감사 로그를 확인합니다.

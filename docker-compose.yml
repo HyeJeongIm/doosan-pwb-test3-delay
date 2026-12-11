@@ -1,0 +1,26 @@
+services:
+  backend:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    env_file:
+      - ./backend/dev.env
+    volumes:
+      - app-data:/data
+    environment:
+      DATABASE_URL: sqlite:////data/app.db
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY:?set JWT_SECRET_KEY}
+      CORS_ORIGINS: http://localhost
+      SEED_DEMO: "true"
+  frontend:
+    build:
+      context: .
+      dockerfile: frontend/Dockerfile
+    depends_on:
+      - backend
+    x-preview-port: 80
+    ports:
+      - "80:80"
+
+volumes:
+  app-data:
