@@ -1,0 +1,13 @@
+CREATE TABLE users (id TEXT PRIMARY KEY, username TEXT NOT NULL UNIQUE, password_hash TEXT NOT NULL, role TEXT NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL);
+CREATE INDEX ix_users_username ON users(username);
+CREATE INDEX ix_users_role ON users(role);
+CREATE TABLE session_records (id TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id), token_hash TEXT NOT NULL UNIQUE, expires_at TEXT NOT NULL, last_activity_at TEXT NOT NULL, revoked INTEGER NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL);
+CREATE INDEX ix_session_records_user_id ON session_records(user_id);
+CREATE INDEX ix_session_records_token_hash ON session_records(token_hash);
+CREATE TABLE flow_runs (id TEXT PRIMARY KEY, correlation_id TEXT NOT NULL UNIQUE, execution_mode TEXT NOT NULL, state TEXT NOT NULL, payload TEXT NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL);
+CREATE INDEX ix_flow_runs_correlation_id ON flow_runs(correlation_id);
+CREATE INDEX ix_flow_runs_state ON flow_runs(state);
+CREATE TABLE audit_logs (id TEXT PRIMARY KEY, correlation_id TEXT NOT NULL, actor TEXT NOT NULL, action TEXT NOT NULL, severity TEXT NOT NULL, entity_type TEXT NOT NULL, entity_id TEXT NOT NULL, details TEXT NOT NULL, occurred_at TEXT NOT NULL);
+CREATE INDEX ix_audit_logs_correlation_id ON audit_logs(correlation_id);
+CREATE INDEX ix_audit_logs_action ON audit_logs(action);
+CREATE INDEX ix_audit_logs_occurred_at ON audit_logs(occurred_at);

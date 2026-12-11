@@ -1,0 +1,26 @@
+{
+  "name": "doosan-pwb-test3-delay",
+  "version": "1.0.0",
+  "description": "두산 Test3 (생산 납기 지연 자동화) - MO-601 생산라인 재배치 지원 앱 (FastAPI + React). 외부 연동은 모두 모의(Mock)이며 실제 작업지시/통지는 전송하지 않습니다.",
+  "main": "index.js",
+  "directories": {
+    "test": "tests"
+  },
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/HyeJeongIm/doosan-pwb-test3-delay.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "bugs": {
+    "url": "https://github.com/HyeJeongIm/doosan-pwb-test3-delay/issues"
+  },
+  "homepage": "https://github.com/HyeJeongIm/doosan-pwb-test3-delay#readme",
+  "devDependencies": {
+    "@playwright/test": "^1.66.0"
+  }
+}
