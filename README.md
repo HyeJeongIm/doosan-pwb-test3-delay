@@ -6,41 +6,30 @@
 
 두산 Test3 (생산 납기 지연 자동화) - MO-601 생산라인 재배치 지원 앱 (FastAPI + React). 외부 연동은 모두 모의(Mock)이며 실제 작업지시/통지는 전송하지 않습니다.
 
-## Windows에서 실행
+## 실행
 
-필요한 것: [Git for Windows](https://git-scm.com/download/win)(Git Bash 포함), [Python 3.11 이상](https://www.python.org/downloads/), [Node.js 22.12 이상](https://nodejs.org/)
+필요한 것: Git, Python 3.11 이상, Node.js 22.12 이상
 
 ```
 git clone https://github.com/HyeJeongIm/doosan-pwb-test3-delay.git
 cd doosan-pwb-test3-delay
-start.bat
+sh start.sh          # Windows: start.bat
 ```
-
-- 명령 프롬프트(cmd)에서는 `start.bat`, PowerShell에서는 `.\start.bat`으로 실행합니다.
-- `start.bat`은 Git Bash로 `start.sh`를 실행합니다. 처음에는 패키지 설치로 몇 분 걸릴 수 있습니다.
-- 브라우저에서 http://127.0.0.1:5173 을 엽니다. 서버 상태는 http://127.0.0.1:9000/health 입니다.
-- Windows 방화벽 허용 창이 뜨면 취소해도 내 PC에서 여는 데는 문제없습니다.
-- 종료: 실행한 창에서 Ctrl+C를 누르고 창을 닫습니다. (`stop.bat`은 화면 서버를 끄지 못할 수 있습니다.)
-- 창이 아무 말 없이 닫히면 `python --version`(3.11 이상), `node --version`(22.12 이상)을 확인하세요.
-- macOS/Linux에서는 `sh start.sh`로 실행합니다(실행 권한이 없어 `./start.sh`는 거부될 수 있습니다).
-
-## 로컬 실행
-
-### 1) start.sh (Python 3.11+, Node 22.12+)
-```
-./start.sh          # Windows: start.bat
-```
+- 처음 실행할 때는 패키지 설치로 몇 분 걸립니다.
 - UI: http://127.0.0.1:5173 · API 상태: http://127.0.0.1:9000/health
 - 계정: 담당자 `planner` / `planner123!`, 책임자 `manager` / `manager123!`
-- 종료: `./stop.sh`
+- 종료: 실행한 터미널에서 Ctrl+C
+- 시작하자마자 끝나면 `python3 --version`(3.11 이상)과 `node --version`(22.12 이상)을 확인하세요.
 
-### 2) Docker Compose
+## 다른 실행 방법
+
+### Docker Compose
 ```
 export JWT_SECRET_KEY=원하는-비밀키
 docker compose up --build      # UI: http://localhost
 ```
 
-### 3) 수동 실행 (백엔드)
+### 수동 실행 (백엔드)
 ```
 cd backend
 python -m venv .venv && ./.venv/bin/pip install ".[dev]"
