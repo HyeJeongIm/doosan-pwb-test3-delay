@@ -16,7 +16,7 @@ const run = async (page: Page, mode: string) => {
 // 같은 correlation_id를 재사용해 이력이 누적되므로 항상 최신(맨 위) 항목만 펼친다.
 // 승인/반려는 상태를 먼저 갱신한 뒤 이력을 다시 불러오므로, 기대하는 한국어 이름이 맨 위에 올 때까지 기다린 뒤 누른다.
 const expandLatestHistory = async (page: Page, label: string) => {
-  const latest = page.locator('.timeline .tl-toggle').first();
+  const latest = page.locator('.timeline-current .tl-toggle').first();
   await expect(latest).toContainText(label);
   await latest.click();
 };
@@ -66,8 +66,8 @@ test('analysis run shows results, comparison, approval card and history', async 
   await expect(page.getByText('승인 대기', { exact: true })).toBeVisible();
   await expect(page.getByText('생산계획 책임자 승인 대기 중')).toBeVisible();
   // planner may not decide
-  await expect(page.getByRole('button', { name: '승인', exact: true })).toBeDisabled();
-  await expect(page.getByRole('button', { name: '반려', exact: true })).toBeDisabled();
+  await expect(page.getByRole('button', { name: '승인', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: '반려', exact: true })).toHaveCount(0);
 });
 
 test('manager approves: simulation result and notices appear', async ({ page }) => {
@@ -120,16 +120,66 @@ test('login screen: demo account buttons fill the inputs, password starts empty'
   await expect(page.getByLabel('비밀번호')).toHaveValue('planner123!');
 });
 
-test('history shows 5 items, then the rest on demand (no extra API call needed)', async ({ page }) => {
+test('history shows this run by default, earlier runs on demand (no extra API call needed)', async ({ page }) => {
   await login(page, 'planner', 'planner123!');
-  for (let i = 0; i < 6; i++) {
+  await run(page, '분석');
+  await expect(page.getByRole('heading', { name: '처리 이력' })).toBeVisible();
+  for (let i = 0; i < 5; i++) {
     await run(page, '분석');
     await expect(page.getByRole('heading', { name: '처리 이력' })).toBeVisible();
   }
-  const toggles = page.locator('.timeline .tl-toggle');
-  await expect(toggles).toHaveCount(5);
-  await page.getByRole('button', { name: /이전 이력 더 보기/ }).click();
-  expect(await toggles.count()).toBeGreaterThan(5);
+  await expect(page.getByRole('heading', { name: '이번 실행' })).toBeVisible();
+  await expect(page.locator('.timeline-current .tl-toggle')).toHaveCount(1);
+  await expect(page.locator('.timeline-current .tl-toggle').first()).toContainText('분석 실행');
+  await expect(page.locator('.timeline-previous')).toHaveCount(0);
+  await page.getByRole('button', { name: '이전 실행 보기' }).click();
+  expect(await page.locator('.timeline-previous .tl-toggle').count()).toBeGreaterThan(0);
+});
+
+test('header: brand, user, sticky 56px, no sidebar', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 500 });
+  await login(page, 'planner', 'planner123!');
+  await expect(page.locator('.app-sidebar')).toHaveCount(0);
+  const header = page.locator('header.app-header');
+  await expect(header.getByText('라인 재배치')).toBeVisible();
+  await expect(header.getByText('planner · 생산계획 담당자')).toBeVisible();
+  await expect(header.getByRole('button', { name: '로그아웃' })).toBeVisible();
+  const box = await header.boundingBox();
+  expect(Math.abs((box?.height ?? 0) - 56)).toBeLessThanOrEqual(2);
+  await run(page, '분석');
+  await expect(page.getByRole('heading', { name: '처리 이력' })).toBeVisible();
+  await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+  await page.waitForTimeout(100);
+  expect((await header.boundingBox())?.y).toBe(0);
+});
+
+test('manager sees approve and reject buttons', async ({ page }) => {
+  await login(page, 'manager', 'manager123!');
+  await run(page, '승인');
+  await expect(page.getByRole('button', { name: '승인', exact: true })).toBeEnabled();
+  await expect(page.getByRole('button', { name: '반려', exact: true })).toBeEnabled();
+  await expect(page.getByText('생산계획 책임자 승인 대기 중')).toHaveCount(0);
+});
+
+test('two columns at 1024px, one column at 1023px, main width capped at 1200px', async ({ page }) => {
+  await page.setViewportSize({ width: 1024, height: 900 });
+  await login(page, 'planner', 'planner123!');
+  await run(page, '분석');
+  const a = page.getByRole('heading', { name: 'Agent 계산 결과' });
+  const b = page.getByRole('heading', { name: '후보 비교' });
+  await expect(b).toBeVisible();
+  const [a1, b1] = [await a.boundingBox(), await b.boundingBox()];
+  expect(a1!.x).not.toBe(b1!.x);
+  expect(Math.abs(a1!.y - b1!.y)).toBeLessThan(10);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+  await page.setViewportSize({ width: 1023, height: 900 });
+  const [a2, b2] = [await a.boundingBox(), await b.boundingBox()];
+  expect(a2!.x).toBe(b2!.x);
+  expect(b2!.y).toBeGreaterThan(a2!.y);
+  await page.setViewportSize({ width: 1600, height: 900 });
+  const m = await page.locator('main.app-main').boundingBox();
+  expect(m!.width).toBeLessThanOrEqual(1200);
+  expect(Math.abs(m!.x - (1600 - (m!.x + m!.width)))).toBeLessThanOrEqual(1);
 });
 
 for (const width of [1280, 768]) {
