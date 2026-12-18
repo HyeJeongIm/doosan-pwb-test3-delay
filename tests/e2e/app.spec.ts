@@ -9,8 +9,11 @@ async function login(page: Page, username: string, password: string) {
   await expect(page.getByRole('heading', { name: '생산 납기 지연 대응' })).toBeVisible();
 }
 const run = async (page: Page, mode: string) => {
-  await page.locator('select').selectOption(mode);
-  await page.getByRole('button', { name: '분석/상태 조회' }).click();
+  // 선택 카드(radio)는 화면에서 숨겨진 input이므로 감싼 라벨 카드를 눌러 고른다.
+  await page.locator('label.mode-card').filter({ has: page.locator(`input[type="radio"][value="${mode}"]`) }).click();
+  await expect(page.locator(`input[type="radio"][value="${mode}"]`)).toBeChecked();
+  // 처리 이력 토글 버튼 이름('분석 실행…')과 부분 일치하지 않도록 exact.
+  await page.getByRole('button', { name: '분석 실행', exact: true }).click();
 };
 
 // 같은 correlation_id를 재사용해 이력이 누적되므로 항상 최신(맨 위) 항목만 펼친다.
@@ -46,7 +49,7 @@ test('every route: /login, /, unknown path redirect', async ({ page }) => {
   await page.goto('/no/such/page');
   await expect(page).not.toHaveURL(/no\/such/);
   await expect(page.getByRole('heading', { name: '생산 납기 지연 대응' })).toBeVisible();
-  await expect(page.getByRole('heading', { name: '처리 이력' }).or(page.getByRole('heading', { name: '회복안 실행' })).first()).toBeVisible();
+  await expect(page.getByRole('heading', { name: '처리 이력' }).or(page.getByRole('heading', { name: '재배치안 분석' })).first()).toBeVisible();
 });
 
 test('analysis run shows results, comparison, approval card and history', async ({ page }) => {
@@ -55,7 +58,8 @@ test('analysis run shows results, comparison, approval card and history', async 
   await expect(page.getByRole('heading', { name: 'Agent 계산 결과' })).toBeVisible();
   await expect(page.getByRole('heading', { name: '후보 비교' })).toBeVisible();
   await expect(page.getByRole('heading', { name: '승인 요청 카드' })).toBeVisible();
-  await expect(page.locator('tbody tr').first()).toBeVisible();
+  await expect(page.getByRole('list', { name: '후보 비교 목록' }).getByRole('listitem')).toHaveCount(3);
+  await expect(page.getByText('추천', { exact: true })).toHaveCount(1);
   await expect(page.getByRole('heading', { name: '처리 이력' })).toBeVisible();
   // 원래 이름과 등급은 기본 화면(DOM)에 없고, 항목을 눌러 펼쳐야 보인다.
   await expect(page.getByText(/flow_started/)).toHaveCount(0);
@@ -161,7 +165,7 @@ test('manager sees approve and reject buttons', async ({ page }) => {
   await expect(page.getByText('생산계획 책임자 승인 대기 중')).toHaveCount(0);
 });
 
-test('two columns at 1024px, one column at 1023px, main width capped at 1200px', async ({ page }) => {
+test('Agent result and comparison stack full-width at 1024px and 1023px, main width capped at 1200px', async ({ page }) => {
   await page.setViewportSize({ width: 1024, height: 900 });
   await login(page, 'planner', 'planner123!');
   await run(page, '분석');
@@ -169,8 +173,8 @@ test('two columns at 1024px, one column at 1023px, main width capped at 1200px',
   const b = page.getByRole('heading', { name: '후보 비교' });
   await expect(b).toBeVisible();
   const [a1, b1] = [await a.boundingBox(), await b.boundingBox()];
-  expect(a1!.x).not.toBe(b1!.x);
-  expect(Math.abs(a1!.y - b1!.y)).toBeLessThan(10);
+  expect(a1!.x).toBe(b1!.x);
+  expect(b1!.y).toBeGreaterThan(a1!.y);
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
   await page.setViewportSize({ width: 1023, height: 900 });
   const [a2, b2] = [await a.boundingBox(), await b.boundingBox()];
@@ -180,6 +184,36 @@ test('two columns at 1024px, one column at 1023px, main width capped at 1200px',
   const m = await page.locator('main.app-main').boundingBox();
   expect(m!.width).toBeLessThanOrEqual(1200);
   expect(Math.abs(m!.x - (1600 - (m!.x + m!.width)))).toBeLessThanOrEqual(1);
+});
+
+test('before running: guide card; mode radios selectable by keyboard', async ({ page }) => {
+  await login(page, 'planner', 'planner123!');
+  await expect(page.getByText('분석 실행을 누르면 생산 여력, 후보 비교, 승인 요청이 여기에 표시됩니다')).toBeVisible();
+  const radios = page.getByRole('radio');
+  await expect(radios).toHaveCount(3);
+  await expect(radios.first()).toBeChecked();
+  await radios.first().focus();
+  await page.keyboard.press('ArrowRight');
+  await expect(page.locator('input[type="radio"][value="승인"]')).toBeChecked();
+});
+
+test('availability-change mode shows next shipment in KST format', async ({ page }) => {
+  await login(page, 'manager', 'manager123!');
+  await run(page, '승인 후 가용시간 변경');
+  await page.getByRole('button', { name: '승인', exact: true }).click();
+  await expect(page.getByRole('heading', { name: '재검증 결과' })).toBeVisible();
+  await expect(page.getByLabel('재검증 수치').getByText('12/22(화) 16:00', { exact: true })).toBeVisible();
+});
+
+test('768px: candidate cards stack vertically', async ({ page }) => {
+  await page.setViewportSize({ width: 768, height: 900 });
+  await login(page, 'planner', 'planner123!');
+  await run(page, '분석');
+  const items = page.getByRole('list', { name: '후보 비교 목록' }).getByRole('listitem');
+  await expect(items).toHaveCount(3);
+  const [a, b] = [await items.nth(0).boundingBox(), await items.nth(1).boundingBox()];
+  expect(a!.x).toBe(b!.x);
+  expect(b!.y).toBeGreaterThan(a!.y);
 });
 
 for (const width of [1280, 768]) {
