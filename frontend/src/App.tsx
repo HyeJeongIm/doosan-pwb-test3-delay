@@ -3,6 +3,7 @@ import {useState} from 'react';
 import {AuthProvider, useAuth} from './lib/auth-context';
 import {apiClient, Flow, HistoryItem} from './lib/api-client';
 import {getModeDescription} from './lib/utils';
+import {getInitial} from './lib/view-model';
 import LoginCard from './components/LoginCard';
 import SummaryBar from './components/SummaryBar';
 import StepProgress from './components/StepProgress';
@@ -46,11 +47,16 @@ function Dashboard(){
   const r=flow?.result;
   const card=r?.comparison?.approval_card;
   return <div className="app-layout">
-    <aside className="app-sidebar">
-      <h2>라인 재배치</h2>
-      <p>{user?.username} · {user?.role}</p>
-      <button onClick={logout}>로그아웃</button>
-    </aside>
+    <header className="app-header">
+      <div className="app-header-inner">
+        <span className="app-brand">라인 재배치</span>
+        <div className="app-user">
+          <span className="avatar" aria-hidden="true">{getInitial(user?.username)}</span>
+          <span className="app-user-text">{[user?.username,user?.role].filter(Boolean).join(' · ')}</span>
+          <button type="button" className="btn-outline" onClick={logout}>로그아웃</button>
+        </div>
+      </div>
+    </header>
     <main className="app-main">
       <h1 className="page-title">생산 납기 지연 대응</h1>
       <SummaryBar state={flow?.state} role={user?.role}/>
@@ -68,8 +74,10 @@ function Dashboard(){
         {error&&<p className="error" role="alert">{error}</p>}
       </section>
       {r&&<>
-        <AnalysisResult capacity={r.capacity} eligibility={r.eligibility}/>
-        <CandidateTable alternatives={r.comparison?.alternatives} recommended={r.comparison?.recommended_plan} deadline={card?.shipment_at}/>
+        <div className="two-col">
+          <AnalysisResult capacity={r.capacity} eligibility={r.eligibility}/>
+          <CandidateTable alternatives={r.comparison?.alternatives} recommended={r.comparison?.recommended_plan} deadline={card?.shipment_at}/>
+        </div>
         <ApprovalCard card={card} recommended={r.comparison?.recommended_plan} state={flow?.state} role={user?.role} loading={loading} onDecide={decide}/>
         {r.simulation&&<section className="card">
           <div className="card-head"><h2 className="section-title">모의 반영 결과</h2><p className="section-desc">{r.simulation.simulation_id} · 실제 APS/WMS 변경 없음</p></div>
