@@ -35,3 +35,25 @@ const MODE_DESCRIPTIONS:Record<string,string>={
   '승인':'책임자가 승인하면 모의 반영 결과와 작업·품질 안내 문안을 확인합니다.',
   '승인 후 가용시간 변경':'승인 후 가용시간이 바뀌어 재검증에서 반영 불가가 되는 경우를 확인합니다.'};
 export const getModeDescription=(mode:string)=>MODE_DESCRIPTIONS[mode]??'';
+
+export type ModeOption={value:string;title:string;desc:string};
+/** 실행 모드 선택 카드. value는 API로 보내는 값(바꾸지 않음), title/desc는 화면 표시용. */
+export const MODE_OPTIONS:ModeOption[]=[
+  {value:'분석',title:'분석만 실행',desc:'승인 대기 상태의 후보와 승인 카드를 확인합니다.'},
+  {value:'승인',title:'승인까지 진행',desc:'책임자 승인 후 모의 반영 결과를 확인합니다.'},
+  {value:'승인 후 가용시간 변경',title:'승인 후 가용시간이 바뀐 경우',desc:'재검증에서 반영 불가가 되는 경우를 확인합니다.'}];
+
+/** 단계 번호(0부터)로 '2. 생산 여력 분석 · 3. 대체 라인 확인' 형식의 꼬리표를 만든다. 범위 밖 번호는 무시. */
+export const getStepTag=(indices:number[]):string=>
+  indices.filter(i=>Number.isInteger(i)&&i>=0&&i<FLOW_STEPS.length).map(i=>`${i+1}. ${FLOW_STEPS[i]}`).join(' · ');
+
+/** '시작ISO/종료ISO' 작업 시간 범위를 '12/22(화) 08:00 ~ 16:00'으로 바꾼다. 같은 날이 아니면 끝도 날짜를 쓴다. 해석할 수 없으면 원문. */
+export const formatWorkTime=(value?:string|null):string=>{
+  if(!value)return '-';
+  const parts=value.split('/');
+  if(parts.length!==2)return formatKst(value);
+  const [s,e]=parts;
+  if(Number.isNaN(new Date(s).getTime())||Number.isNaN(new Date(e).getTime()))return value;
+  const a=formatKst(s),b=formatKst(e);
+  return a.slice(0,a.indexOf(' '))===b.slice(0,b.indexOf(' '))?`${a} ~ ${b.slice(b.indexOf(' ')+1)}`:`${a} ~ ${b}`;
+};
