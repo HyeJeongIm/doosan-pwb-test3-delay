@@ -1,5 +1,36 @@
 import {describe,expect,it} from 'vitest';
-import {barPercent,capacityBars,costBars,lineBars,getNextAction,getStateTone,getHistoryKind,getActorLabel,normalizeOccurredAt,formatOccurredAt,toHistoryEntries,splitRecent} from '../lib/view-model';
+import {barPercent,capacityBars,costBars,lineBars,getNextAction,getStateTone,getHistoryKind,getActorLabel,normalizeOccurredAt,formatOccurredAt,toHistoryEntries,splitRecent,groupByRun,getInitial} from '../lib/view-model';
+
+const ent=(action:string,at?:string)=>toHistoryEntries([{actor:'a',action,severity:'INFO',entity_type:'flow_run',entity_id:'1',details:{},occurred_at:at}])[0];
+describe('groupByRun',()=>{
+  it('splits at the most recent flow_started',()=>{
+    const e=[ent('approval_approved'),ent('flow_started'),ent('approval_rejected'),ent('flow_started')];
+    const g=groupByRun(e);
+    expect(g.current.map(x=>x.raw.action)).toEqual(['approval_approved','flow_started']);
+    expect(g.previous.map(x=>x.raw.action)).toEqual(['approval_rejected','flow_started']);
+  });
+  it('flow_started on top gives one current item',()=>{
+    const g=groupByRun([ent('flow_started'),ent('flow_started')]);
+    expect(g.current).toHaveLength(1);expect(g.previous).toHaveLength(1);
+  });
+  it('no flow_started puts everything in current',()=>{
+    const e=[ent('approval_approved'),ent('x')];
+    expect(groupByRun(e)).toEqual({current:e,previous:[]});
+  });
+  it('empty input',()=>{expect(groupByRun([])).toEqual({current:[],previous:[]})});
+  it('keeps API order for equal timestamps',()=>{
+    const t='2026-12-18T07:00:00+00:00';
+    const e=toHistoryEntries([{actor:'a',action:'approval_approved',severity:'INFO',entity_type:'f',entity_id:'1',occurred_at:t},{actor:'a',action:'flow_started',severity:'INFO',entity_type:'f',entity_id:'1',occurred_at:t},{actor:'a',action:'flow_started',severity:'INFO',entity_type:'f',entity_id:'1',occurred_at:t}]);
+    const g=groupByRun(e);
+    expect(g.current.map(x=>x.raw.action)).toEqual(['approval_approved','flow_started']);
+    expect(g.previous).toHaveLength(1);
+  });
+});
+describe('getInitial',()=>{
+  it('uppercases latin',()=>{expect(getInitial('planner')).toBe('P')});
+  it('keeps first hangul char',()=>{expect(getInitial('홍길동')).toBe('홍')});
+  it('falls back for empty',()=>{expect(getInitial('')).toBe('?');expect(getInitial('   ')).toBe('?');expect(getInitial(undefined)).toBe('?')});
+});
 
 describe('barPercent',()=>{
   it('computes ratio and clamps',()=>{expect(barPercent(60,120)).toBe(50);expect(barPercent(200,100)).toBe(100);expect(barPercent(-5,100)).toBe(0)});
