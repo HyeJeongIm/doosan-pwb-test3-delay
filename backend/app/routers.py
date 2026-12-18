@@ -4,7 +4,7 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.orm import Session
 from .database import get_db
 from .schemas import ApprovalRequest, AuditOut, FlowOut, LoginRequest, LoginResponse, Page, RunRequest, UserOut
-from .services import AuthService, FlowService
+from .services import AuthService, FlowService, _aware
 router=APIRouter(prefix="/api/v1"); security=HTTPBearer()
 def current_user(credentials:HTTPAuthorizationCredentials=Depends(security),db:Session=Depends(get_db)): return AuthService(db).user_from_token(credentials.credentials)
 @router.post("/auth/login",response_model=LoginResponse)
@@ -25,4 +25,4 @@ def flow(correlation_id:str,db:Session=Depends(get_db),user=Depends(current_user
  return {"correlation_id":row.correlation_id,"execution_mode":row.execution_mode,"state":row.state,"plan_changed":row.payload.get("plan_changed",False),"result":row.payload}
 @router.get("/flows/{correlation_id}/history",response_model=Page)
 def history(correlation_id:str,page:int=1,page_size:int=20,db:Session=Depends(get_db),user=Depends(current_user)):
- rows=FlowService(db).history(correlation_id); items=[{"correlation_id":x.correlation_id,"actor":x.actor,"action":x.action,"severity":x.severity,"entity_type":x.entity_type,"entity_id":x.entity_id,"details":x.details} for x in rows]; return {"items":items[(page-1)*page_size:page*page_size],"total":len(items),"page":page,"page_size":page_size}
+ rows=FlowService(db).history(correlation_id); items=[{"correlation_id":x.correlation_id,"actor":x.actor,"action":x.action,"severity":x.severity,"entity_type":x.entity_type,"entity_id":x.entity_id,"details":x.details,"occurred_at":_aware(x.occurred_at).isoformat()} for x in rows]; return {"items":items[(page-1)*page_size:page*page_size],"total":len(items),"page":page,"page_size":page_size}

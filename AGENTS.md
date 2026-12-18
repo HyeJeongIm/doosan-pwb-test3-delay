@@ -14,7 +14,7 @@ A Korean-language demo app for MO-601 production-line rebalancing after a delive
 | `backend/app/` | `main.py` (app, CORS, error handlers, `/health`), `routers.py` (HTTP routes), `services.py` (auth, flow, audit logic), `repositories.py` (DB access), `models.py` (SQLAlchemy tables), `schemas.py` (Pydantic), `adapters.py` (mock workflow boundary), `config.py` (settings), `database.py` (engine/session), `middleware.py` (correlation id, error handlers), `seed.py` |
 | `backend/alembic/` | `env.py`, `versions/001_initial_schema.py`, `versions/002_unique_indexes.py` |
 | `backend/tests/` | pytest suites |
-| `frontend/` | React + Vite + TypeScript + Tailwind UI (`src/App.tsx`, `src/lib/api-client.ts`, `src/lib/auth-context.tsx`, `src/__tests__/`), nginx template, Dockerfile |
+| `frontend/` | React + Vite + TypeScript + Tailwind UI (`src/App.tsx` 조립, `src/components/` 화면 구성 요소, `src/lib/api-client.ts`, `src/lib/auth-context.tsx`, `src/lib/utils.ts`, `src/lib/view-model.ts` 표시용 순수 함수, `src/__tests__/`), nginx template, Dockerfile |
 | `tests/e2e/` | Playwright specs (`app.spec.ts`, `_pipeline_guard.ts`) |
 | `shared_config.json` | Values shared by frontend and backend contract: `api_base_path` (`/v1`), session storage key, login field names, execution modes |
 | `.github/workflows/ci.yml` | CI for backend and frontend |
@@ -58,7 +58,7 @@ All routes are under `/api/v1` (mounted in `backend/app/routers.py`); `/health` 
 - `POST /api/v1/flows` (body `execution_mode`, `correlation_id`)
 - `POST /api/v1/flows/{correlation_id}/approval` (body `decision`: `APPROVED` or `REJECTED`)
 - `GET /api/v1/flows/{correlation_id}`
-- `GET /api/v1/flows/{correlation_id}/history` (`page`, `page_size`)
+- `GET /api/v1/flows/{correlation_id}/history` (`page`, `page_size`); 각 항목은 기존 7개 키와 오프셋 포함 ISO 8601 `occurred_at`을 가진다(최신순). `actor`는 start에서 사용자 이름, approve에서 역할이며 backend는 통일하지 않고 frontend가 둘 다 처리한다.
 
 Auth: Bearer JWT (HS256) whose hash is stored in `session_records`; 60-minute sessions (`session_minutes`); more than 5 failed logins per username per minute returns 429 (in-memory). Every request gets an `X-Correlation-ID` response header. Errors return `{"detail", "status_code"}` with Korean messages. Only GET and POST are allowed by CORS.
 
