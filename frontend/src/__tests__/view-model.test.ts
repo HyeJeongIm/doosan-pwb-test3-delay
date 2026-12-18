@@ -1,5 +1,5 @@
 import {describe,expect,it} from 'vitest';
-import {barPercent,capacityBars,costBars,lineBars,getNextAction,getStateTone,getHistoryKind,getActorLabel,normalizeOccurredAt,formatOccurredAt,toHistoryEntries,splitRecent,groupByRun,getInitial} from '../lib/view-model';
+import {barPercent,capacityBars,costBars,lineBars,getNextAction,getStateTone,getHistoryKind,getActorLabel,normalizeOccurredAt,formatOccurredAt,toHistoryEntries,splitRecent,groupByRun,getInitial,getStateColor,capacityTiles,approvalTiles,revalidationTiles,splitLines} from '../lib/view-model';
 
 const ent=(action:string,at?:string)=>toHistoryEntries([{actor:'a',action,severity:'INFO',entity_type:'flow_run',entity_id:'1',details:{},occurred_at:at}])[0];
 describe('groupByRun',()=>{
@@ -85,4 +85,42 @@ describe('history',()=>{
     const r=splitRecent(mk(12),false);expect(r.visible).toHaveLength(5);expect(r.hiddenCount).toBe(7);
     expect(splitRecent(mk(12),true)).toEqual({visible:mk(12),hiddenCount:0});
   });
+});
+describe('getStateColor',()=>{
+  it('maps states to display colors',()=>{
+    expect(getStateColor('승인 대기')).toBe('pending');
+    expect(getStateColor('종료')).toBe('done');
+    expect(getStateColor('반려됨')).toBe('stopped');
+    expect(getStateColor('반영 불가')).toBe('stopped');
+    expect(getStateColor(undefined)).toBe('waiting');
+  });
+  it('keeps the existing tone untouched',()=>{expect(getStateTone('승인 대기')).toBe('current')});
+  it('next action points to the 분석 실행 button',()=>{expect(getNextAction(undefined)).toContain('분석 실행')});
+});
+describe('tiles',()=>{
+  it('capacityTiles',()=>{
+    expect(capacityTiles({processable_quantity:108,shortage_quantity:12})).toEqual([{name:'가능 수량',value:108,unit:'개'},{name:'부족 수량',value:12,unit:'개'},{name:'전체 수량',value:120,unit:'개'}]);
+    expect(capacityTiles(undefined).map(t=>t.value)).toEqual([0,0,0]);
+  });
+  it('approvalTiles',()=>{
+    const t=approvalTiles({shipment_at:'2026-12-22T16:00:00+09:00',additional_cost:1500000,lot_traceability:'유지'});
+    expect(t.map(x=>x.name)).toEqual(['고객 확정 출하','추가 비용','로트 추적']);
+    expect(t[0].value).toBe('12/22(화) 16:00 KST');
+    expect(String(t[1].value)).toContain('1,500,000');
+    expect(t[2].value).toBe('유지');
+    expect(approvalTiles(undefined).map(x=>x.value)).toEqual(['-','-','-']);
+  });
+  it('revalidationTiles',()=>{
+    const t=revalidationTiles({maximum_processable_quantity:108,shortage_quantity:12,next_shipment_at:'2026-12-22T16:00:00+09:00'});
+    expect(t.map(x=>x.value)).toEqual([108,12,'12/22(화) 16:00']);
+    expect(revalidationTiles(undefined).map(x=>x.value)).toEqual(['-','-','-']);
+  });
+});
+describe('splitLines',()=>{
+  it('dedups with candidates first and guards types',()=>{
+    const r=splitLines(['L-A','L-A',3,''],[{line:'L-A',reason:'x'},{line:'L-C',reason:'가동 불가'},{line:'L-C',reason:'y'},null,{line:5}]);
+    expect(r.candidates).toEqual(['L-A']);
+    expect(r.excluded).toEqual([{line:'L-C',reason:'가동 불가'}]);
+  });
+  it('empty input',()=>{expect(splitLines(undefined,undefined)).toEqual({candidates:[],excluded:[]})});
 });
