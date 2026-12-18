@@ -216,6 +216,39 @@ test('768px: candidate cards stack vertically', async ({ page }) => {
   expect(b!.y).toBeGreaterThan(a!.y);
 });
 
+test('API contract: mode radios send the unchanged execution_mode values', async ({ page }) => {
+  await login(page, 'planner', 'planner123!');
+  for (const mode of ['분석', '승인', '승인 후 가용시간 변경']) {
+    const req = page.waitForRequest((r) => r.url().endsWith('/flows') && r.method() === 'POST');
+    await run(page, mode);
+    expect((await req).postDataJSON().execution_mode).toBe(mode);
+    await expect(page.getByRole('heading', { name: '승인 요청 카드' })).toBeVisible();
+  }
+});
+
+test('stat tiles: 28px bold numbers, 12px names, stacked at 768px', async ({ page }) => {
+  await login(page, 'planner', 'planner123!');
+  await run(page, '분석');
+  await expect(page.getByRole('heading', { name: '승인 요청 카드' })).toBeVisible();
+  const value = page.locator('.stat-value').first();
+  expect(await value.evaluate((e) => getComputedStyle(e).fontSize)).toBe('28px');
+  expect(Number(await value.evaluate((e) => getComputedStyle(e).fontWeight))).toBeGreaterThanOrEqual(600);
+  expect(await page.locator('.stat-name').first().evaluate((e) => getComputedStyle(e).fontSize)).toBe('12px');
+  await page.setViewportSize({ width: 768, height: 900 });
+  const tiles = page.locator('.stat-tiles').first().locator('.stat-tile');
+  const [a, b] = [await tiles.nth(0).boundingBox(), await tiles.nth(1).boundingBox()];
+  expect(a!.x).toBe(b!.x);
+  expect(b!.y).toBeGreaterThan(a!.y);
+});
+
+test('status text accompanies color: 승인 대기 then 반려됨', async ({ page }) => {
+  await login(page, 'manager', 'manager123!');
+  await run(page, '승인');
+  await expect(page.getByText('승인 대기', { exact: true }).first()).toBeVisible();
+  await page.getByRole('button', { name: '반려', exact: true }).click();
+  await expect(page.getByText('반려됨', { exact: true }).first()).toBeVisible();
+});
+
 for (const width of [1280, 768]) {
   test(`dashboard has no horizontal overflow at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
