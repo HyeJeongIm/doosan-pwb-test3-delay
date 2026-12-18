@@ -27,11 +27,10 @@ export default function ApprovalCard({card,recommended,state,role,loading,onDeci
       <dt>로트 추적</dt><dd>{card?.lot_traceability??'-'}</dd>
     </dl>
     {state==='승인 대기'&&<div className="approval-actions">
-      {!manager&&<p role="status" className="notice-wait">생산계획 책임자 승인 대기 중</p>}
-      <div className="btn-row">
-        <button disabled={loading||!manager} onClick={()=>onDecide('APPROVED')}>승인</button>
-        <button className="btn-outline" disabled={loading||!manager} onClick={()=>onDecide('REJECTED')}>반려</button>
-      </div>
+      {manager?<div className="btn-row">
+        <button disabled={loading} onClick={()=>onDecide('APPROVED')}>승인</button>
+        <button className="btn-outline" disabled={loading} onClick={()=>onDecide('REJECTED')}>반려</button>
+      </div>:<p role="status" className="notice-wait">생산계획 책임자 승인 대기 중</p>}
     </div>}
   </section>;
 }

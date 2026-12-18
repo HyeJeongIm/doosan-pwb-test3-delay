@@ -104,6 +104,19 @@ export const toHistoryEntries=(items:HistorySource[]):HistoryEntry[]=>{
     raw:{action:x.action,severity:x.severity,entity:`${x.entity_type} ${x.entity_id}`.trim(),details:x.details&&Object.keys(x.details).length?JSON.stringify(x.details):''}}});
 };
 
+/** 최신순 이력에서 가장 최근 '분석 실행'(flow_started)까지를 이번 실행(current)으로, 그 뒤를 이전 실행(previous)으로 나눈다. 분석 실행이 없으면 전부 current. */
+export const groupByRun=<T extends {raw:{action:string}}>(entries:T[]):{current:T[];previous:T[]}=>{
+  const idx=entries.findIndex(e=>e.raw.action==='flow_started');
+  if(idx<0)return {current:entries,previous:[]};
+  return {current:entries.slice(0,idx+1),previous:entries.slice(idx+1)};
+};
+
+/** 사용자 이름의 첫 글자(대문자). 비어 있으면 '?'. */
+export const getInitial=(name?:string|null):string=>{
+  const c=Array.from((name??'').trim())[0];
+  return c?c.toUpperCase():'?';
+};
+
 export const HISTORY_PAGE_SIZE=5;
 /** 기본은 최근 limit건만 보이고, showAll이면 전체. 추가 API 호출은 없다. */
 export const splitRecent=<T,>(items:T[],showAll:boolean,limit:number=HISTORY_PAGE_SIZE):{visible:T[];hiddenCount:number}=>{
