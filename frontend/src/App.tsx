@@ -2,7 +2,6 @@ import {BrowserRouter, Navigate, Route, Routes} from 'react-router-dom';
 import {useState} from 'react';
 import {AuthProvider, useAuth} from './lib/auth-context';
 import {apiClient, Flow, HistoryItem} from './lib/api-client';
-import {getModeDescription} from './lib/utils';
 import {getInitial} from './lib/view-model';
 import LoginCard from './components/LoginCard';
 import SummaryBar from './components/SummaryBar';
@@ -11,6 +10,9 @@ import AnalysisResult from './components/AnalysisResult';
 import CandidateTable from './components/CandidateTable';
 import ApprovalCard from './components/ApprovalCard';
 import HistoryTimeline from './components/HistoryTimeline';
+import ModeRadioCards from './components/ModeRadioCards';
+import SimulationResult from './components/SimulationResult';
+import RevalidationResult from './components/RevalidationResult';
 
 function RequireAuth({children}:{children:React.ReactNode}){
   const {user,loading}=useAuth();
@@ -63,40 +65,20 @@ function Dashboard(){
       <StepProgress state={flow?.state}/>
       <section className="card" aria-labelledby="run-title">
         <div className="card-head">
-          <h2 id="run-title" className="section-title">회복안 실행</h2>
+          <h2 id="run-title" className="section-title">재배치안 분석</h2>
           <p className="section-desc">실행 모드를 고른 뒤 버튼을 누르면 현재 상태와 추천안을 불러옵니다.</p>
         </div>
-        <label>실행 모드
-          <select aria-describedby="mode-desc" value={mode} onChange={e=>setMode(e.target.value)}><option>분석</option><option>승인</option><option>승인 후 가용시간 변경</option></select>
-        </label>
-        <p id="mode-desc" className="section-desc">{getModeDescription(mode)}</p>
-        <div className="btn-row"><button disabled={loading} onClick={run}>{loading?'처리 중…':'분석/상태 조회'}</button></div>
+        <ModeRadioCards value={mode} onChange={setMode} disabled={loading}/>
+        <div className="btn-row"><button disabled={loading} onClick={run}>{loading?'분석 중…':'분석 실행'}</button></div>
         {error&&<p className="error" role="alert">{error}</p>}
       </section>
+      {!r&&<section className="empty-card" aria-label="실행 전 안내"><p>분석 실행을 누르면 생산 여력, 후보 비교, 승인 요청이 여기에 표시됩니다</p></section>}
       {r&&<>
-        <div className="two-col">
-          <AnalysisResult capacity={r.capacity} eligibility={r.eligibility}/>
-          <CandidateTable alternatives={r.comparison?.alternatives} recommended={r.comparison?.recommended_plan} deadline={card?.shipment_at}/>
-        </div>
+        <AnalysisResult capacity={r.capacity} eligibility={r.eligibility}/>
+        <CandidateTable alternatives={r.comparison?.alternatives} recommended={r.comparison?.recommended_plan} deadline={card?.shipment_at}/>
         <ApprovalCard card={card} recommended={r.comparison?.recommended_plan} state={flow?.state} role={user?.role} loading={loading} onDecide={decide}/>
-        {r.simulation&&<section className="card">
-          <div className="card-head"><h2 className="section-title">모의 반영 결과</h2><p className="section-desc">{r.simulation.simulation_id} · 실제 APS/WMS 변경 없음</p></div>
-          <dl className="kv">{r.simulation.changed_assignments.map((a:any)=><div key={a.lot_id} style={{display:'contents'}}><dt>{a.line}</dt><dd>{a.quantity}개 / {a.work_time}<small>{a.lot_id}</small></dd></div>)}</dl>
-          <h3>작업·품질 안내 문안</h3>
-          <p>{r.notices.work_instruction}</p>
-          <p>{r.notices.quality_notice}</p>
-        </section>}
-        {r.revalidation&&<section className="card">
-          <div className="card-head"><h2 className="section-title">재검증 결과</h2><p className="section-desc">승인 뒤 가용시간 버전이 바뀌어 다시 검증한 결과입니다.</p></div>
-          <dl className="kv">
-            <dt>검증 상태</dt><dd>{r.revalidation.status}</dd>
-            <dt>가용시간 버전</dt><dd>{r.revalidation.approved_availability_version} ≠ {r.revalidation.latest_availability_version}</dd>
-            <dt>최대 가능 수량</dt><dd>{r.revalidation.maximum_processable_quantity}개</dd>
-            <dt>부족 수량</dt><dd>{r.revalidation.shortage_quantity}개</dd>
-            <dt>다음 출하</dt><dd>{r.revalidation.next_shipment_at}</dd>
-          </dl>
-          <p>계획 변경 없음 · 작업/품질 안내 생성 금지</p>
-        </section>}
+        {r.simulation&&<SimulationResult simulation={r.simulation} notices={r.notices}/>}
+        {r.revalidation&&<RevalidationResult revalidation={r.revalidation}/>}
         <HistoryTimeline items={history}/>
       </>}
     </main>
