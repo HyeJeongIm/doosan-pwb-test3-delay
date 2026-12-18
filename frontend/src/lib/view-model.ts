@@ -54,9 +54,50 @@ export const getStateTone=(state?:string|null):Tone=>{
   return 'done';
 };
 
+export type StateColor='pending'|'done'|'stopped'|'waiting';
+export const STATE_COLOR_LABEL:Record<StateColor,string>={pending:'진행 중',done:'완료',stopped:'중단',waiting:'대기'};
+/** 표시용 상태 색: 승인 대기=주황, 종료 등=초록, 반려됨·반영 불가=빨강, 없음=회색. 요약 줄과 7단계가 함께 쓴다. */
+export const getStateColor=(state?:string|null):StateColor=>{
+  if(!state)return 'waiting';
+  if(state==='승인 대기')return 'pending';
+  if(state==='반려됨'||state==='반영 불가')return 'stopped';
+  return 'done';
+};
+
+export type Tile={name:string;value:string|number;unit?:string};
+/** 가능·부족·전체 수량 타일. */
+export const capacityTiles=(capacity?:{processable_quantity?:number|null;shortage_quantity?:number|null}|null):Tile[]=>{
+  const c=capacityBars(capacity);
+  return [{name:'가능 수량',value:c.possible,unit:'개'},{name:'부족 수량',value:c.shortage,unit:'개'},{name:'전체 수량',value:c.total,unit:'개'}];
+};
+const won=(v:unknown)=>new Intl.NumberFormat('ko-KR',{style:'currency',currency:'KRW',maximumFractionDigits:0}).format(Number(v)||0);
+/** 승인 요청 카드 타일: 고객 확정 출하, 추가 비용, 로트 추적. 값이 없으면 '-'. */
+export const approvalTiles=(card?:Record<string,any>|null):Tile[]=>[
+  {name:'고객 확정 출하',value:card?.shipment_at?`${formatKst(card.shipment_at)} KST`:'-'},
+  {name:'추가 비용',value:card?.additional_cost==null?'-':won(card.additional_cost)},
+  {name:'로트 추적',value:card?.lot_traceability||'-'}];
+/** 재검증 타일: 최대 가능 수량, 부족 수량, 다음 출하 시각. 값이 없으면 '-'. */
+export const revalidationTiles=(rv?:Record<string,any>|null):Tile[]=>[
+  {name:'최대 가능 수량',value:rv?.maximum_processable_quantity==null?'-':rv.maximum_processable_quantity,unit:rv?.maximum_processable_quantity==null?undefined:'개'},
+  {name:'부족 수량',value:rv?.shortage_quantity==null?'-':rv.shortage_quantity,unit:rv?.shortage_quantity==null?undefined:'개'},
+  {name:'다음 출하 시각',value:formatKst(rv?.next_shipment_at)}];
+
+/** 후보 라인(문자열)과 제외 라인({line,reason})을 정리한다. 후보 우선으로 중복을 없애고 형식이 다른 값은 버린다. */
+export const splitLines=(candidates?:unknown,excluded?:unknown):{candidates:string[];excluded:{line:string;reason:string}[]}=>{
+  const cand:string[]=[];
+  for(const c of Array.isArray(candidates)?candidates:[])if(typeof c==='string'&&c&&!cand.includes(c))cand.push(c);
+  const ex:{line:string;reason:string}[]=[];
+  for(const x of Array.isArray(excluded)?excluded:[]){
+    const line=x&&typeof x.line==='string'?x.line:'';
+    if(!line||cand.includes(line)||ex.some(e=>e.line===line))continue;
+    ex.push({line,reason:typeof x.reason==='string'?x.reason:''});
+  }
+  return {candidates:cand,excluded:ex};
+};
+
 /** 요약 줄에 보여 줄 '다음에 할 일' 한 문장. */
 export const getNextAction=(state?:string|null,role?:string|null):string=>{
-  if(!state)return '실행 모드를 고르고 분석/상태 조회 버튼을 눌러 분석을 시작하세요.';
+  if(!state)return '실행 모드를 고르고 분석 실행 버튼을 눌러 분석을 시작하세요.';
   if(state==='승인 대기')return isManager(role)?'추천안을 확인하고 승인 또는 반려를 결정하세요.':'생산계획 책임자가 추천안을 승인하거나 반려할 때까지 기다려 주세요.';
   if(state==='반려됨')return '승인이 반려되어 생산계획은 바뀌지 않았습니다. 필요하면 다시 분석을 실행하세요.';
   if(state==='반영 불가')return '승인 뒤 가용시간이 바뀌어 반영할 수 없습니다. 최신 가용시간으로 다시 분석하세요.';
